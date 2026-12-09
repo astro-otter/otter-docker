@@ -62,6 +62,11 @@ spec:
                     secretKeyRef:
                       name: secrets
                       key: anthropic_api_key
+                {{- with .Values.otterbot.anthropicWorkspaceId }}
+                # required when the Anthropic API key is not scoped to a workspace
+                - name: ANTHROPIC_WORKSPACE_ID
+                  value: {{ . | quote }}
+                {{- end }}
                 - name: TNS_BOT_ID
                   valueFrom:
                     secretKeyRef:

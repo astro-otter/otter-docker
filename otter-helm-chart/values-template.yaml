@@ -182,6 +182,9 @@ otterbot:
     tag: "v0.1.0"
     pullPolicy: IfNotPresent
   args: ["run"]
+  # Anthropic workspace to send requests to (wrkspc_...); required when the
+  # API key in secret.anthropic_api_key is not scoped to a workspace
+  anthropicWorkspaceId: ""
   # stop a run that takes longer than this (seconds)
   activeDeadlineSeconds: 43200
   # extra settings, e.g. OTTERBOT_MAX_RUN_TOKENS, OTTERBOT_LOOKBACK_DAYS,
