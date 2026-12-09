@@ -1,0 +1,93 @@
+{{- if (.Values.otterbot).enabled }}
+# otterbot: finds newly refereed transient papers, extracts their photometry, and
+# uploads it to the vetting collection for a person to approve.
+# Run it by hand with: kubectl create job --from=cronjob/otterbot otterbot-manual
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: otterbot
+  namespace: {{ .Values.resource.namespace | default .Values.resource.minikube_namespace }}
+spec:
+  schedule: {{ .Values.otterbot.schedule | default "0 6 * * 1" | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 86400
+  successfulJobsHistoryLimit: 4
+  failedJobsHistoryLimit: 4
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.otterbot.activeDeadlineSeconds | default 43200 }}
+      template:
+        metadata:
+          labels:
+            app: otterbot
+        spec:
+          restartPolicy: Never
+          {{- with .Values.otterbot.imagePriorityClassName }}
+          priorityClassName: {{ . }}
+          {{- end }}
+          containers:
+            - name: otterbot
+              image: {{ .Values.otterbot.image.repository }}:{{ .Values.otterbot.image.tag }}
+              imagePullPolicy: {{ .Values.otterbot.image.pullPolicy | default "IfNotPresent" }}
+              args: {{ .Values.otterbot.args | default (list "run") | toJson }}
+              {{- with .Values.otterbot.securityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with .Values.otterbot.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              env:
+                - name: OTTER_URL
+                  value: http://{{ .Values.env.arango_url }}:{{ .Values.arangoImage.port }}
+                - name: OTTER_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: vetting_user
+                - name: OTTER_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: vetting_user_password
+                - name: ADS_DEV_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: ads_api_key
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: anthropic_api_key
+                - name: TNS_BOT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: tns_bot_id
+                - name: TNS_BOT_NAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: tns_bot_name
+                - name: TNS_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: tns_api_key
+                {{- range $k, $v := .Values.otterbot.env }}
+                - name: {{ $k }}
+                  value: {{ $v | quote }}
+                {{- end }}
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+          volumes:
+            # paper sources are re-downloaded each run; state lives in the
+            # otterbot_ledger collection, so nothing here needs to persist
+            - name: work
+              emptyDir:
+                sizeLimit: 20Gi
+{{- end }}
