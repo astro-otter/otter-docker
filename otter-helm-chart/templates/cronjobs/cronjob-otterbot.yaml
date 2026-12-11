@@ -52,6 +52,18 @@ spec:
                     secretKeyRef:
                       name: secrets
                       key: vetting_user_password
+                # read-only account for looking names up in OTTER (otter.Otter's
+                # defaults read these); uploads use the vetting user above
+                - name: ARANGO_USER_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: average_user
+                - name: ARANGO_USER_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: secrets
+                      key: average_user_password
                 - name: ADS_DEV_KEY
                   valueFrom:
                     secretKeyRef:
