@@ -8,6 +8,11 @@ secret:
   vetting_user: "vetting-user"
   vetting_user_password: ""
   ads_api_key: ""
+  # used by otterbot only
+  anthropic_api_key: ""
+  tns_bot_id: ""
+  tns_bot_name: ""
+  tns_api_key: ""
 
 # set a namespace for all resources 
 resource:
@@ -165,3 +170,39 @@ nodeSelector: {}
 tolerations: []
 
 affinity: {}
+
+# otterbot: scheduled ingestion of newly published photometry into the vetting
+# collection (https://github.com/astro-otter/otterbot). Change how often it runs
+# with `schedule` (cron syntax, cluster time zone) and `helm upgrade`.
+otterbot:
+  enabled: false
+  schedule: "0 6 * * 1"  # Mondays at 06:00
+  image:
+    repository: noahfranz13/otterbot
+    tag: "v0.1.0"
+    pullPolicy: IfNotPresent
+  args: ["run"]
+  # Anthropic workspace to send requests to (wrkspc_...); required when the
+  # API key in secret.anthropic_api_key is not scoped to a workspace
+  anthropicWorkspaceId: ""
+  # stop a run that takes longer than this (seconds)
+  activeDeadlineSeconds: 43200
+  # extra settings, e.g. OTTERBOT_MAX_RUN_TOKENS, OTTERBOT_LOOKBACK_DAYS,
+  # OTTERBOT_EXTRACT_MODEL (see otterbot/config.py)
+  env: {}
+  imagePriorityClassName: ""
+  securityContext:
+    allowPrivilegeEscalation: false
+    runAsNonRoot: true
+    runAsUser: 1001
+    capabilities:
+      drop: ["ALL"]
+    seccompProfile:
+      type: "RuntimeDefault"
+  resources:
+    requests:
+      cpu: 1
+      memory: 2Gi
+    limits:
+      cpu: 1
+      memory: 4Gi
