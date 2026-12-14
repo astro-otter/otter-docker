@@ -33,7 +33,19 @@ RUN echo '{"data_dir": "/home/otteruser/"}' > /home/otteruser/.dustmapsrc
 
 ### Start the website server
 WORKDIR /home/default-user/
-RUN git clone https://github.com/astro-otter/otter-web.git
+#RUN git clone https://github.com/astro-otter/otter-web.git
+#WORKDIR /home/default-user/otter-web
+#RUN pip install --no-cache-dir $(pwd)
+# --- CPU-only heavy frameworks FIRST, so the app install finds them satisfied ---
+# CPU-only PyTorch: drops the nvidia-* CUDA wheels (2.7 GB) and triton (691 MB)
+RUN pip install --no-cache-dir \
+        --index-url https://download.pytorch.org/whl/cpu \
+        torch
+# CPU-only TensorFlow: ~1.9 GB -> ~600 MB
+RUN pip install --no-cache-dir tensorflow-cpu
+
+# --- Now the application ---
+RUN git clone --depth 1 https://github.com/astro-otter/otter-web.git
 WORKDIR /home/default-user/otter-web
 RUN pip install --no-cache-dir $(pwd)
 
