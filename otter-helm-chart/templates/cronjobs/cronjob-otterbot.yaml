@@ -1,47 +1,68 @@
 {{- if (.Values.otterbot).enabled }}
-# otterbot: finds newly refereed transient papers, extracts their photometry, and
-# uploads it to the vetting collection for a person to approve.
-# Run it by hand with: kubectl create job --from=cronjob/otterbot otterbot-manual
+{{- $o := .Values.otterbot }}
+{{- $req := $o.requests | default dict }}
+{{- $jobs := list (dict
+      "name" "otterbot"
+      "schedule" ($o.schedule | default "0 6 * * 1")
+      "args" ($o.args | default (list "run"))
+      "deadline" ($o.activeDeadlineSeconds | default 43200)
+      "startingDeadline" 86400) }}
+{{- if $req.enabled }}
+{{- $jobs = append $jobs (dict
+      "name" "otterbot-requests"
+      "schedule" ($req.schedule | default "0 */4 * * 0,2-6")
+      "args" (list "requests")
+      "deadline" ($req.activeDeadlineSeconds | default 14400)
+      "startingDeadline" 14400) }}
+{{- end }}
+{{- range $job := $jobs }}
+---
+# otterbot: the weekly job finds newly refereed transient papers; the requests job
+# runs the papers visitors requested on the website and an admin approved. Both
+# extract photometry and upload it to the vetting collection for a person to
+# approve. Run one by hand with:
+#   kubectl create job --from=cronjob/{{ $job.name }} {{ $job.name }}-manual
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: otterbot
-  namespace: {{ .Values.resource.namespace | default .Values.resource.minikube_namespace }}
+  name: {{ $job.name }}
+  namespace: {{ $.Values.resource.namespace | default $.Values.resource.minikube_namespace }}
 spec:
-  schedule: {{ .Values.otterbot.schedule | default "0 6 * * 1" | quote }}
+  schedule: {{ $job.schedule | quote }}
   concurrencyPolicy: Forbid
-  startingDeadlineSeconds: 86400
+  startingDeadlineSeconds: {{ $job.startingDeadline }}
   successfulJobsHistoryLimit: 4
   failedJobsHistoryLimit: 4
   jobTemplate:
     spec:
       backoffLimit: 0
-      activeDeadlineSeconds: {{ .Values.otterbot.activeDeadlineSeconds | default 43200 }}
+      activeDeadlineSeconds: {{ $job.deadline }}
       template:
         metadata:
           labels:
             app: otterbot
+            job: {{ $job.name }}
         spec:
           restartPolicy: Never
-          {{- with .Values.otterbot.imagePriorityClassName }}
+          {{- with $.Values.otterbot.imagePriorityClassName }}
           priorityClassName: {{ . }}
           {{- end }}
           containers:
             - name: otterbot
-              image: {{ .Values.otterbot.image.repository }}:{{ .Values.otterbot.image.tag }}
-              imagePullPolicy: {{ .Values.otterbot.image.pullPolicy | default "IfNotPresent" }}
-              args: {{ .Values.otterbot.args | default (list "run") | toJson }}
-              {{- with .Values.otterbot.securityContext }}
+              image: {{ $.Values.otterbot.image.repository }}:{{ $.Values.otterbot.image.tag }}
+              imagePullPolicy: {{ $.Values.otterbot.image.pullPolicy | default "IfNotPresent" }}
+              args: {{ $job.args | toJson }}
+              {{- with $.Values.otterbot.securityContext }}
               securityContext:
                 {{- toYaml . | nindent 16 }}
               {{- end }}
-              {{- with .Values.otterbot.resources }}
+              {{- with $.Values.otterbot.resources }}
               resources:
                 {{- toYaml . | nindent 16 }}
               {{- end }}
               env:
                 - name: OTTER_URL
-                  value: http://{{ .Values.env.arango_url }}:{{ .Values.arangoImage.port }}
+                  value: http://{{ $.Values.env.arango_url }}:{{ $.Values.arangoImage.port }}
                 - name: OTTER_USERNAME
                   valueFrom:
                     secretKeyRef:
@@ -74,7 +95,7 @@ spec:
                     secretKeyRef:
                       name: secrets
                       key: anthropic_api_key
-                {{- with .Values.otterbot.anthropicWorkspaceId }}
+                {{- with $.Values.otterbot.anthropicWorkspaceId }}
                 # required when the Anthropic API key is not scoped to a workspace
                 - name: ANTHROPIC_WORKSPACE_ID
                   value: {{ . | quote }}
@@ -94,7 +115,7 @@ spec:
                     secretKeyRef:
                       name: secrets
                       key: tns_api_key
-                {{- range $k, $v := .Values.otterbot.env }}
+                {{- range $k, $v := $.Values.otterbot.env }}
                 - name: {{ $k }}
                   value: {{ $v | quote }}
                 {{- end }}
@@ -107,4 +128,5 @@ spec:
             - name: work
               emptyDir:
                 sizeLimit: 20Gi
+{{- end }}
 {{- end }}

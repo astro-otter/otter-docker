@@ -187,6 +187,13 @@ otterbot:
   anthropicWorkspaceId: ""
   # stop a run that takes longer than this (seconds)
   activeDeadlineSeconds: 43200
+  # a second CronJob, `otterbot requests`: runs the paper requests an admin
+  # approved on the website's /vetting page. Its schedule skips Mondays, the
+  # weekly run's day above; change both together.
+  requests:
+    enabled: true
+    schedule: "0 */4 * * 0,2-6"  # every 4 hours, except Mondays
+    activeDeadlineSeconds: 14400
   # extra settings, e.g. OTTERBOT_MAX_RUN_TOKENS, OTTERBOT_LOOKBACK_DAYS,
   # OTTERBOT_EXTRACT_MODEL (see otterbot/config.py)
   env: {}
